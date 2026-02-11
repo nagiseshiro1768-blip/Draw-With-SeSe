@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Draw with seSe | Official</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .active-tab { border-bottom: 4px solid #4f46e5; color: #4f46e5; }
+        .hidden { display: none; }
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+        .toast { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans pb-20">
+
+    <div id="toast-container"></div>
+
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-black text-indigo-600 tracking-tighter">Draw with seSe</h1>
+            <div class="flex items-center gap-3">
+                <span id="userBadge" class="hidden text-[10px] bg-indigo-50 px-2 py-1 rounded-full text-indigo-600 font-bold"></span>
+                <a href="https://maps.app.goo.gl/gTQMNukLkqyaCwsd8" target="_blank" class="text-indigo-600"><i class="fa-solid fa-location-dot"></i></a>
+            </div>
+        </div>
+        <div class="flex border-t bg-white">
+            <button onclick="switchTab('home')" id="tab-home" class="flex-1 py-3 font-bold active-tab text-xs uppercase">Gallery</button>
+            <button onclick="switchTab('buy')" id="tab-buy" class="flex-1 py-3 font-bold text-gray-400 text-xs uppercase">Order</button>
+            <button onclick="switchTab('status')" id="tab-status" class="flex-1 py-3 font-bold text-gray-400 text-xs uppercase">My Orders</button>
+        </div>
+    </header>
+
+    <div class="bg-indigo-600 text-white py-3 px-4 text-center text-xs font-semibold">
+        <i class="fa-solid fa-house-chimney mr-1"></i> ChulaChuli-1, Kamal, Ilam | 
+        <a href="tel:9700456978" class="underline ml-1">9700456978</a>
+        <button id="logoutBtn" onclick="handleLogout()" class="hidden ml-4 text-indigo-200">Logout</button>
+    </div>
+
+    <main id="content-home" class="max-w-6xl mx-auto p-4">
+        <div id="sample-gallery" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+    </main>
+
+    <section id="auth-section" class="max-w-sm mx-auto p-6 mt-10 hidden">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl border text-center">
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Login / Sign Up</h2>
+            <input type="email" id="authEmail" placeholder="Email" class="w-full p-3 bg-gray-50 border rounded-xl mb-3 outline-none">
+            <input type="password" id="authPass" placeholder="Password" class="w-full p-3 bg-gray-50 border rounded-xl mb-6 outline-none">
+            <button onclick="handleAuth()" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold">Proceed</button>
+        </div>
+    </section>
+
+    <main id="content-buy" class="max-w-xl mx-auto p-4 hidden">
+        <div class="bg-white rounded-3xl shadow-xl p-6 border-t-8 border-indigo-600">
+            <div class="bg-green-50 border-2 border-dashed border-green-200 p-5 rounded-2xl mb-8 flex flex-col items-center text-center">
+                <p class="text-xs text-green-700 font-bold uppercase mb-1">Pay with eSewa to:</p>
+                <p class="text-2xl font-black text-green-600 tracking-wider">9700456978</p>
+                <p class="text-[10px] text-green-500 mt-2 uppercase font-bold">Must Upload screenshot below</p>
+            </div>
+            <div class="space-y-4">
+                <input type="text" id="userName" placeholder="Full Name" class="w-full p-3 border rounded-xl outline-none">
+                <input type="number" id="userPhone" placeholder="Phone Number" class="w-full p-3 border rounded-xl outline-none">
+                <div class="p-4 bg-gray-50 rounded-2xl border">
+                    <label class="text-[10px] font-bold text-gray-500 block mb-1">PHOTO TO DRAW</label>
+                    <input type="file" id="photoForDrawing" accept="image/*" class="w-full text-xs">
+                </div>
+                <div class="p-4 bg-gray-50 rounded-2xl border">
+                    <label class="text-[10px] font-bold text-green-600 block mb-1">PAYMENT PROOF (SCREENSHOT)</label>
+                    <input type="file" id="paymentProof" accept="image/*" class="w-full text-xs">
+                </div>
+                <button onclick="submitOrder()" class="w-full bg-indigo-600 text-white font-black py-4 rounded-2xl shadow-xl">PLACE ORDER</button>
+            </div>
+        </div>
+    </main>
+
+    <main id="content-status" class="max-w-xl mx-auto p-4 hidden">
+        <h2 class="font-bold text-gray-800 mb-4">My Orders</h2>
+        <div id="user-orders-list" class="space-y-4"></div>
+    </main>
+
+    <div id="loader" class="fixed inset-0 bg-white/80 backdrop-blur-sm hidden flex items-center justify-center z-[100]">
+        <div class="text-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-t-4 border-indigo-600 mx-auto"></div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = { 
+            apiKey: "AIzaSyA_uvi4iAUEswREJJ13yGxDLCf_IYyrXi0", 
+            authDomain: "yaana-adf11.firebaseapp.com", 
+            projectId: "yaana-adf11", 
+            storageBucket: "yaana-adf11.firebasestorage.app", 
+            appId: "1:860469478977:web:48422569e0591effb928c0" 
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/dkrcsofok/image/upload";
+        const CLOUDINARY_PRESET = "Yaana_preset";
+
+        let currentUser = null;
+
+        function toast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const div = document.createElement('div');
+            const colors = { success: 'bg-green-600', error: 'bg-red-600', info: 'bg-indigo-600' };
+            div.className = `${colors[type]} text-white px-6 py-3 rounded-2xl shadow-2xl mb-3 font-bold text-sm toast`;
+            div.innerText = msg;
+            container.appendChild(div);
+            setTimeout(() => div.remove(), 4000);
+        }
+
+        auth.onAuthStateChanged(user => {
+            currentUser = user;
+            if(user) {
+                document.getElementById('userBadge').innerText = user.email.split('@')[0];
+                document.getElementById('userBadge').classList.remove('hidden');
+                document.getElementById('logoutBtn').classList.remove('hidden');
+                loadUserOrders();
+            }
+        });
+
+        async function handleAuth() {
+            const email = document.getElementById('authEmail').value;
+            const pass = document.getElementById('authPass').value;
+            try {
+                await auth.signInWithEmailAndPassword(email, pass);
+                toast("Logged In", "success");
+            } catch(e) {
+                if(e.code === 'auth/user-not-found') {
+                    await auth.createUserWithEmailAndPassword(email, pass);
+                    toast("Account Created", "success");
+                } else { toast(e.message, "error"); }
+            }
+        }
+
+        function handleLogout() { auth.signOut(); location.reload(); }
+
+        function switchTab(tab) {
+            document.querySelectorAll('main').forEach(m => m.classList.add('hidden'));
+            document.getElementById('auth-section').classList.add('hidden');
+            document.querySelectorAll('header button').forEach(b => b.classList.remove('active-tab'));
+            document.getElementById('tab-' + tab).classList.add('active-tab');
+
+            if(tab === 'home') document.getElementById('content-home').classList.remove('hidden');
+            else if(!currentUser) document.getElementById('auth-section').classList.remove('hidden');
+            else document.getElementById('content-' + tab).classList.remove('hidden');
+        }
+
+        db.collection("samples").onSnapshot(snap => {
+            const gallery = document.getElementById('sample-gallery');
+            gallery.innerHTML = "";
+            snap.forEach(doc => gallery.innerHTML += `<img src="${doc.data().url}" class="w-full aspect-[4/5] object-cover rounded-2xl">`);
+        });
+
+        function loadUserOrders() {
+            db.collection("orders").where("userEmail", "==", currentUser.email).orderBy("createdAt", "desc").onSnapshot(snap => {
+                const list = document.getElementById('user-orders-list');
+                list.innerHTML = snap.empty ? `<p class='text-gray-400 text-center py-20 text-xs uppercase font-bold tracking-widest'>Empty</p>` : "";
+                snap.forEach(doc => {
+                    const o = doc.data();
+                    let delivered = o.finalDrawing ? `<a href="${o.finalDrawing}" target="_blank" class="mt-4 block bg-indigo-600 text-white py-2 rounded-xl text-center text-xs font-bold uppercase">Download Result</a>` : "";
+                    list.innerHTML += `
+                        <div class="bg-white p-5 rounded-3xl border border-gray-100">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-[9px] bg-gray-100 px-2 py-1 rounded font-bold">${o.orderId}</span>
+                                <span class="text-[9px] font-black uppercase ${o.status=='Completed'?'text-green-600':'text-yellow-600'}">${o.status}</span>
+                            </div>
+                            <h4 class="font-bold text-sm text-gray-800">${o.userName}</h4>
+                            ${delivered}
+                        </div>`;
+                });
+            });
+        }
+
+        async function uploadFile(file) {
+            const formData = new FormData();
+            formData.append("file", file); formData.append("upload_preset", CLOUDINARY_PRESET);
+            const res = await fetch(CLOUDINARY_URL, { method: "POST", body: formData });
+            const d = await res.json(); return d.secure_url;
+        }
+
+        async function submitOrder() {
+            const n = document.getElementById('userName').value;
+            const ph = document.getElementById('userPhone').value;
+            const pic = document.getElementById('photoForDrawing').files[0];
+            const pay = document.getElementById('paymentProof').files[0];
+            if(!n || !ph || !pic || !pay) return toast("Missing Info", "error");
+            
+            document.getElementById('loader').style.display = 'flex';
+            try {
+                const picUrl = await uploadFile(pic);
+                const payUrl = await uploadFile(pay);
+                await db.collection("orders").add({
+                    orderId: "SS-" + Math.floor(1000+Math.random()*9000),
+                    userName: n, userPhone: ph, userEmail: currentUser.email,
+                    photoUrl: picUrl, paymentUrl: payUrl,
+                    status: "Pending", finalDrawing: null,
+                    createdAt: new Date().toISOString()
+                });
+                toast("Order Successful!", "success");
+                switchTab('status');
+            } catch (e) { toast("Error", "error"); }
+            finally { document.getElementById('loader').style.display = 'none'; }
+        }
+    </script>
+</body>
+</html>
